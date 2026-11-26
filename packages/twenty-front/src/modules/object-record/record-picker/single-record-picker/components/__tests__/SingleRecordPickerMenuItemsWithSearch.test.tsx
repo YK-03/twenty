@@ -110,7 +110,7 @@ const renderPicker = () => {
     </I18nProvider>
   );
 
-  const { rerender } = render(renderPickerElement());
+  const { rerender, unmount } = render(renderPickerElement());
 
   // The search filter and its results change in separate renders, as in the app
   const typeSearch = (searchFilter: string) => {
@@ -124,6 +124,7 @@ const renderPicker = () => {
         searchFilter,
       );
     });
+    rerender(renderPickerElement());
   };
 
   const receiveResults = (recordIds: string[]) => {
@@ -136,6 +137,10 @@ const renderPicker = () => {
     typeSearch,
     receiveResults,
     user: userEvent.setup(),
+    unmount,
+    renderPickerElement,
+    store,
+    setRecords,
   };
 };
 
@@ -166,6 +171,70 @@ describe('SingleRecordPickerMenuItemsWithSearch', () => {
     expect(onMorphItemSelected).toHaveBeenCalledWith(
       expect.objectContaining({ recordId: 'record-jane' }),
     );
+  });
+
+  it('should not select anything on Enter if new search results are still loading', async () => {
+    const { onMorphItemSelected, typeSearch, receiveResults, user } =
+      renderPicker();
+
+    typeSearch('j');
+    receiveResults(['record-john']);
+
+    typeSearch('jane');
+
+    await user.keyboard('{Enter}');
+
+    expect(onMorphItemSelected).not.toHaveBeenCalled();
+  });
+
+  it('should not select anything on Enter after clearing the search input', async () => {
+    const { onMorphItemSelected, typeSearch, receiveResults, user } =
+      renderPicker();
+
+    typeSearch('jane');
+    receiveResults(['record-jane']);
+
+    typeSearch('');
+    receiveResults(records.map(({ recordId }) => recordId));
+
+    await user.keyboard('{Enter}');
+
+    expect(onMorphItemSelected).not.toHaveBeenCalled();
+  });
+
+  it('should not select anything on Enter when reopening the picker after a search', async () => {
+    const {
+      onMorphItemSelected,
+      typeSearch,
+      receiveResults,
+      user,
+      unmount,
+      renderPickerElement,
+      store,
+      setRecords,
+    } = renderPicker();
+
+    typeSearch('jane');
+    receiveResults(['record-jane']);
+
+    unmount();
+
+    act(() => {
+      store.set(
+        singleRecordPickerSearchFilterComponentState.atomFamily({ instanceId }),
+        '',
+      );
+    });
+    setRecords(
+      records.map(({ recordId }) => recordId),
+      false,
+    );
+
+    render(renderPickerElement());
+
+    await user.keyboard('{Enter}');
+
+    expect(onMorphItemSelected).not.toHaveBeenCalled();
   });
 
   it('should keep the empty option once the user arrows back to it', async () => {

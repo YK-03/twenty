@@ -199,4 +199,50 @@ describe('SelectableList preselection', () => {
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onEnter).toHaveBeenCalledWith('Alpha');
   });
+
+  it('preselects itemIdToPreselect when provided instead of the first item', async () => {
+    const store = createStore();
+    store.set(focusStackState.atom, [
+      {
+        focusId: FOCUS_ID,
+        componentInstance: {
+          componentType: FocusComponentType.DROPDOWN,
+          componentInstanceId: FOCUS_ID,
+        },
+        globalHotkeysConfig: {
+          enableGlobalHotkeysWithModifiers: true,
+          enableGlobalHotkeysConflictingWithKeyboard: true,
+        },
+      },
+    ]);
+    const onEnter = jest.fn();
+    const items = ['select-none', 'record-1', 'record-2'];
+    const { user } = render(
+      <StrictMode>
+        <Provider store={store}>
+          <SelectableList
+            selectableListInstanceId={FOCUS_ID}
+            focusId={FOCUS_ID}
+            selectableItemIdArray={items}
+            shouldPreselectFirstItem={true}
+            itemIdToPreselect="record-1"
+          >
+            {items.map((label) => (
+              <TestItem
+                key={label}
+                label={label}
+                onEnter={() => onEnter(label)}
+              />
+            ))}
+          </SelectableList>
+        </Provider>
+      </StrictMode>,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'record-1', pressed: true }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(onEnter).toHaveBeenCalledWith('record-1');
+  });
 });
